@@ -1081,11 +1081,7 @@ function LoginPage({ role }: { role: Role }) {
           </p>
         )}
 
-        <p className="mt-5 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-          Supabase email authentication and complaint submission are connected.
-          {role === 'Staff' && ' Staff access requires Admin approval.'}
-          Google sign-in is pending OAuth configuration.
-        </p>
+
       </div>
     </main>
   )
