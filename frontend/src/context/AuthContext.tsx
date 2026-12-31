@@ -23,8 +23,10 @@ export interface AuthUser {
 interface AuthContextType {
   user: AuthUser | null
   loading: boolean
+  isPasswordRecovery: boolean
   signOut: () => Promise<void>
   refreshUser: () => Promise<void>
+  clearPasswordRecovery: () => void
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -93,6 +95,7 @@ async function getUserFromSession(
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
 
   const refreshUser = async () => {
     const { data, error } = await supabase.auth.getSession()
@@ -104,6 +107,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const appUser = await getUserFromSession(data.session)
     setUser(appUser)
+  }
+
+  const clearPasswordRecovery = () => {
+    setIsPasswordRecovery(false)
   }
 
   useEffect(() => {
@@ -128,8 +135,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return
+
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        setIsPasswordRecovery(true)
+      }
+
+      if (event === 'SIGNED_OUT') {
+        setUser(null)
+        setIsPasswordRecovery(false)
+        setLoading(false)
+        return
+      }
 
       if (!session) {
         setUser(null)
@@ -163,11 +181,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     setUser(null)
+    setIsPasswordRecovery(false)
   }
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, signOut, refreshUser }}
+      value={{
+        user,
+        loading,
+        isPasswordRecovery,
+        signOut,
+        refreshUser,
+        clearPasswordRecovery,
+      }}
     >
       {children}
     </AuthContext.Provider>

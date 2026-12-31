@@ -17,7 +17,6 @@ export async function signUpWithEmail(
       data: {
         full_name: name,
         mobile,
-        // Never grant staff role during public registration.
         role: 'student',
         registration_type: registrationType,
       },
@@ -36,7 +35,9 @@ export async function signInWithEmail(
 }
 
 export async function sendPasswordResetEmail(email: string) {
-  return await supabase.auth.resetPasswordForEmail(email)
+  return await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/reset-password`,
+  })
 }
 
 export async function signOutUser() {

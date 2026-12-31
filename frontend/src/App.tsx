@@ -1,5 +1,6 @@
+
 import { useEffect, useState, type FormEvent } from 'react'
-import { Routes, Route, Link, useNavigate, useParams } from 'react-router-dom'
+import { Routes, Route, Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import {
   Activity, ArrowLeft, ArrowRight, AlertTriangle, CheckCircle2,
   ChevronRight, ClipboardList, GraduationCap, ImagePlus, LogOut,
@@ -174,6 +175,7 @@ function Logo() {
 
 function App() {
   const { user, loading, signOut } = useAuth()
+  const location = useLocation()
   const [complaints, setComplaints] = useState<Complaint[]>([])
   const [complaintsLoading, setComplaintsLoading] = useState(false)
   const [databaseError, setDatabaseError] = useState('')
@@ -409,7 +411,7 @@ function App() {
     )
   }
 
-  if (loading) {
+  if (loading && location.pathname !== '/reset-password') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#f4f7fc]">
         <div className="text-center">
@@ -461,6 +463,7 @@ function App() {
           <Route path="/student-login" element={<LoginPage role="Student" />} />
           <Route path="/staff-login" element={<LoginPage role="Staff" />} />
           <Route path="/admin-login" element={<LoginPage role="Admin" />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           <Route
             path="/student"
@@ -1082,6 +1085,179 @@ function LoginPage({ role }: { role: Role }) {
         )}
 
 
+      </div>
+    </main>
+  )
+}
+
+
+function ResetPasswordPage() {
+  const {
+    isPasswordRecovery,
+    clearPasswordRecovery,
+    signOut,
+  } = useAuth()
+  const navigate = useNavigate()
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+
+    if (!isPasswordRecovery) {
+      setError('This password reset link is invalid or has expired. Please request a new reset link.')
+      return
+    }
+
+    if (password.length < 8) {
+      setError('Your new password must contain at least 8 characters.')
+      return
+    }
+
+    if (password !== confirmPassword) {
+      setError('New Password and Confirm Password do not match.')
+      return
+    }
+
+    setBusy(true)
+
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({
+        password,
+      })
+
+      if (updateError) throw updateError
+
+      setSuccess(true)
+      setPassword('')
+      setConfirmPassword('')
+      clearPasswordRecovery()
+
+      // The password is already updated. Sign-out is best-effort so a
+      // sign-out issue cannot incorrectly report that the password failed.
+      try {
+        await signOut()
+      } catch (signOutError) {
+        console.error('Sign-out after password reset:', signOutError)
+      }
+    } catch (err) {
+      setError(getAuthError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="flex min-h-[75vh] items-center justify-center px-5 py-12">
+      <div className="w-full max-w-md rounded-3xl border bg-white p-7 shadow-xl sm:p-8">
+        <Link
+          to="/admin-login"
+          className="text-sm font-bold text-blue-700"
+        >
+          <ArrowLeft size={15} className="mr-1 inline" /> Admin Login
+        </Link>
+
+        <div className="mt-6 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#173b78]">
+            {success
+              ? <CheckCircle2 size={27} />
+              : <Lock size={27} />}
+          </div>
+          <h2 className="mt-4 text-2xl font-black text-[#172b50]">
+            {success ? 'Password Updated' : 'Create New Password'}
+          </h2>
+          <p className="mt-2 text-sm text-slate-500">
+            {success
+              ? 'Your password has been changed successfully. You can now sign in using your new password.'
+              : 'Enter and confirm a new password for your account.'}
+          </p>
+        </div>
+
+        {success ? (
+          <button
+            type="button"
+            onClick={() => navigate('/admin-login', { replace: true })}
+            className="mt-7 w-full rounded-xl bg-[#173b78] py-3.5 text-sm font-bold text-white hover:bg-blue-900"
+          >
+            Continue to Admin Login
+          </button>
+        ) : !isPasswordRecovery ? (
+          <div className="mt-7">
+            <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-800">
+              This reset session is not valid or has expired. Please return to Admin Login and request a fresh password reset link.
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/admin-login', { replace: true })}
+              className="mt-5 w-full rounded-xl bg-[#173b78] py-3.5 text-sm font-bold text-white hover:bg-blue-900"
+            >
+              Back to Admin Login
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="mt-7 space-y-4">
+            <label className="block text-sm font-bold">
+              New Password
+              <span className="relative block">
+                <Lock size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  required
+                  minLength={8}
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={event => setPassword(event.target.value)}
+                  className={`${inputClass} pl-10 pr-12`}
+                  placeholder="Enter new password (min. 8 characters)"
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(value => !value)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </span>
+            </label>
+
+            <label className="block text-sm font-bold">
+              Confirm New Password
+              <span className="relative block">
+                <Lock size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  required
+                  minLength={8}
+                  type="password"
+                  value={confirmPassword}
+                  onChange={event => setConfirmPassword(event.target.value)}
+                  className={`${inputClass} pl-10`}
+                  placeholder="Re-enter new password"
+                  autoComplete="new-password"
+                />
+              </span>
+            </label>
+
+            {error && (
+              <p className="rounded-xl bg-red-50 p-3 text-xs leading-5 text-red-700">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-xl bg-[#173b78] py-3.5 text-sm font-bold text-white hover:bg-blue-900 disabled:opacity-60"
+            >
+              {busy ? 'Updating Password...' : 'Update Password'}
+            </button>
+          </form>
+        )}
       </div>
     </main>
   )
