@@ -1,4 +1,3 @@
-
 import { useEffect, useState, type FormEvent } from 'react'
 import { Routes, Route, Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -17,6 +16,7 @@ import {
 } from './lib/complaintImages'
 import CampusMap, { type CampusLocation } from './components/CampusMap'
 import ComplaintRouteMap from './components/ComplaintRouteMap'
+import CampusComplaintMap from './components/CampusComplaintsMap'
 
 type Role = AppRole
 type Status = 'Pending' | 'Assigned' | 'In Progress' | 'Resolved' | 'Closed'
@@ -1112,6 +1112,7 @@ function Dashboard({
   const [showForm, setShowForm] = useState(false)
   const [search, setSearch] = useState('')
   const [assignedOnly, setAssignedOnly] = useState(false)
+  const navigate = useNavigate()
 
   if (!user || user.role !== role) return <AccessRequired role={role} />
 
@@ -1173,6 +1174,17 @@ function Dashboard({
           </div>
         ))}
       </div>
+
+      {role !== 'Student' && (
+        <div className="mt-7">
+          <CampusComplaintMap
+            complaints={complaints}
+            onComplaintSelect={complaint =>
+              navigate(`/complaint/${encodeURIComponent(complaint.id)}`)
+            }
+          />
+        </div>
+      )}
 
       {showForm && (
         <ComplaintForm
